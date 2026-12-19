@@ -107,9 +107,14 @@ label.fl{font-size:12px;color:var(--mute);display:grid;gap:3px}
 .scan{display:flex;align-items:center;gap:14px;width:100%;border:0;border-radius:16px;background:var(--o);color:#fff;padding:16px;text-align:left;min-height:76px;cursor:pointer}
 .scan b{display:block;font:700 19px/1.15 Barlow,sans-serif}
 .scan span{font-size:13px;opacity:.9}
+.scans{display:grid;gap:10px}
+.scan.out{background:var(--card);color:var(--ink);border:2px solid var(--o);min-height:70px}
+.scan.out svg{color:var(--o)}
+.warn{font-size:12px;color:var(--red);font-weight:600}
+.stk{font-size:12px;color:var(--mute)}
 </style>
-   <label class="scan" for="photo"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/></svg><div><b>Lieferung erfassen</b><span>Lieferschein fotografieren – Artikel werden übernommen</span></div></label>
-   <input id="photo" type="file" accept="image/*" multiple hidden>
+   <div class="scans"><label class="scan" for="photo"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/></svg><div><b>Lieferung erfassen</b><span>Lieferschein fotografieren → Zugang</span></div></label><label class="scan out" for="photo2"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><div><b>Verbrauch erfassen</b><span>Mime-Liste / Protokoll fotografieren → wird abgebucht</span></div></label></div>
+   <input id="photo" type="file" accept="image/*" multiple hidden><input id="photo2" type="file" accept="image/*" multiple hidden>
    <div class="lbl">Oder Artikel suchen und buchen</div>
    <input class="search" id="q" type="search" placeholder="z. B. clarus, schlagfalle…" autocomplete="off" aria-label="Artikel suchen">
    <div id="freq"></div>
@@ -160,10 +165,10 @@ label.fl{font-size:12px;color:var(--mute);display:grid;gap:3px}
   <div id="scanv">
    <div id="scan-prog" class="prog"><b style="font:700 20px Barlow,sans-serif" id="scan-title">Lieferschein wird gelesen…</b><div style="font-size:14px;color:var(--mute);margin-top:4px" id="scan-msg">Das dauert meist 10–30 Sekunden.</div><div class="bar"><i></i></div><button class="x" id="scan-back" type="button" style="display:none;margin:10px auto 0">Zurück</button></div>
    <div id="scan-res" style="display:none">
-    <h2 style="margin:0;font-size:24px">Lieferung prüfen</h2>
+    <h2 style="margin:0;font-size:24px" id="scan-h2">Lieferung prüfen</h2>
     <div style="font-size:14px;color:var(--mute)" id="scan-head"></div>
     <div class="thumbs" id="thumbs"></div>
-    <div class="two"><label class="fl">Datum<input class="f" id="scan-date" type="date"></label><label class="fl">Lieferschein-Nr.<input class="f" id="scan-no" type="text"></label></div>
+    <div class="two"><label class="fl">Datum<input class="f" id="scan-date" type="date"></label><label class="fl"><span id="scan-nolbl">Lieferschein-Nr.</span><input class="f" id="scan-no" type="text"></label></div>
     <div id="lines"></div>
     <button class="go" id="scan-ok" type="button" style="margin-top:18px">Als Zugang buchen</button>
     <button class="x" id="scan-cancel" type="button" style="display:block;margin:6px auto 0">Abbrechen</button>
@@ -346,7 +351,11 @@ $('logout').onclick=async()=>{if(queue.length){toast(`Noch ${queue.length} Ände
 $('l-go').onclick=async()=>{$('l-msg').textContent='';$('l-go').disabled=true;
  const {data,error}=await sb.auth.signInWithPassword({email:$('l-mail').value.trim(),password:$('l-pw').value});
  $('l-go').disabled=false;if(error){$('l-msg').textContent='Anmeldung fehlgeschlagen: '+error.message;return}
- $('l-pw').value='';user=data.user;start()};
+ $('l-pw').value='';user=data.user;
+ let last='';try{last=localStorage.getItem('lagerUid')||''}catch(e){}
+ if(last&&last!==user.id){queue=[];persistQ();srvItems=[];srvBooks=[];lastSync='';try{localStorage.removeItem('lagerCache')}catch(e){}rebuild()}
+ try{localStorage.setItem('lagerUid',user.id)}catch(e){}
+ start()};
 let lastSync='',syncErr='',hasCache=false;
 function syncLabel(){const n=queue.length,el=$('sync'),w=n?` · ${n} ${n>1?'warten':'wartet'} auf Sync`:'';
  if(navigator.onLine&&syncErr==='down'){const ref=(String(cfg.url).match(/^https:\/\/([a-z0-9]+)\.supabase\.co/i)||[])[1];
@@ -390,7 +399,7 @@ function renderFreq(){if($('q').value.trim()||!items.length){$('freq').innerHTML
  $('freq').innerHTML=list.length?`<div class="lbl">Häufig verwendet – Schnellbuchung</div><ul class="list">${list.map(it=>`<li class="qrow"><button class="qn" type="button" data-id="${esc(it.id)}"><span class="n">${esc(it.name)}</span><span class="m">${esc(it.unit||'')}</span></button><button class="qb mi" type="button" data-q="-1" data-i="${esc(it.id)}" aria-label="1 verbrauchen">−</button><span class="pill ${lvl(it)}">${fmt(stockMap[it.id]??0)}</span><button class="qb" type="button" data-q="1" data-i="${esc(it.id)}" aria-label="1 zubuchen">+</button></li>`).join('')}</ul>`:''}
 function renderHits(){const q=norm($('q').value).split(/\s+/).filter(Boolean);
  const list=q.length?items.filter(it=>q.every(w=>norm(it.name+' '+it.area+' '+it.charge+' '+batches(it.id).map(e=>e.charge).join(' ')).includes(w))):[];
- $('hits').innerHTML=q.length?(list.length?list.slice(0,40).map(rowHTML).join(''):'<li class="empty">Nichts gefunden.</li>'):(loaded&&!items.length?'<li class="empty">Noch keine Artikel. setup.sql schon ausgeführt?</li>':'');
+ $('hits').innerHTML=q.length?(list.length?list.slice(0,40).map(rowHTML).join(''):'<li class="empty">Nichts gefunden.</li>'):(loaded&&!items.length?'<li class="empty">Noch keine Artikel. Erfasse sie per Lieferschein-Foto oder lege sie unter „Bestand“ an.</li>':'');
  renderFreq()}
 function pick(id){sel=items.find(i=>i.id===id);if(!sel)return;selCh='';$('chin').value='';type='out';$('t-out').setAttribute('aria-pressed','true');$('t-in').setAttribute('aria-pressed','false');$('pick').style.display='none';$('scanv').style.display='none';$('form').style.display='block';$('qty').value=1;$('note').value='';if(!$('date').value)$('date').value=today();show('buchen');renderSel();$('qty').focus();$('qty').select()}
 let selCh='';
@@ -431,14 +440,24 @@ async function gemini(prompt,blobs){const model=cfg.gmodel||'gemini-2.5-flash';
  const t=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');const m=t.match(/\{[\s\S]*\}/);if(!m)throw {code:'empty'};return JSON.parse(m[0])}
 function scanFail(msg){$('scan-title').textContent='Hat nicht geklappt';$('scan-msg').textContent=msg;$('scan-prog').querySelector('.bar').style.display='none';$('scan-back').style.display='block'}
 $('scan-back').onclick=()=>home();
+const outPrompt=cat=>`Du liest Fotos einer Material-/Verbrauchsliste aus der Schädlingsbekämpfung. Das kann ein Foto vom Bildschirm eines mobilen Erfassungsgeräts (z. B. "Mime"), ein Service-Protokoll oder eine handschriftliche Liste sein.
+Lies JEDE Position aus, bei der Material/Produkt verbraucht oder ausgebracht wurde, mit Menge. Ignoriere Kopfdaten, Adressen, Zeiten, Unterschriften, Befallsangaben und reine Kontrollen ohne Materialverbrauch.
+Ordne jede Position einem Artikel aus diesem Katalog zu (nur bei eindeutig gleichem Artikel, sonst null):
+${JSON.stringify(cat)}
+Menge: Gib qty in der EINHEIT DES KATALOGARTIKELS an (z. B. Köder in Stück; bei Gramm-Angaben zu Stückködern nur umrechnen, wenn eindeutig, sonst die Zahl übernehmen und im text vermerken). Steht eine Charge dabei, gib sie an.
+Gib als "ref" eine Auftrags-, Objekt- oder Kundenbezeichnung an, falls erkennbar.
+Antworte NUR mit JSON: {"ref":"","date":"YYYY-MM-DD oder leer","lines":[{"text":"Originaltext der Position","match":"katalog-id oder null","qty":0,"charge":""}]}`;
+let scanKind='in';
+$('photo').addEventListener('click',()=>scanKind='in');$('photo2').addEventListener('click',()=>scanKind='out');
+$('photo2').onchange=e=>$('photo').onchange(e);
 $('photo').onchange=async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;
  if(!cfg.gkey){toast('Erst einen Gemini API-Key in den Einstellungen eintragen.');openSetup();return}
  if(!navigator.onLine){toast('Lieferschein lesen geht nur mit Internet.');return}
- $('pick').style.display='none';$('form').style.display='none';$('scanv').style.display='block';$('scan-res').style.display='none';$('scan-prog').style.display='block';$('scan-title').textContent='Lieferschein wird gelesen…';$('scan-msg').textContent='Das dauert meist 10–30 Sekunden.';$('scan-prog').querySelector('.bar').style.display='';$('scan-back').style.display='none';
+ $('pick').style.display='none';$('form').style.display='none';$('scanv').style.display='block';$('scan-res').style.display='none';$('scan-prog').style.display='block';$('scan-title').textContent=scanKind==='out'?'Verbrauchsliste wird gelesen…':'Lieferschein wird gelesen…';$('scan-msg').textContent='Das dauert meist 10–30 Sekunden.';$('scan-prog').querySelector('.bar').style.display='';$('scan-back').style.display='none';
  try{const blobs=await Promise.all(files.slice(0,8).map(shrink));
   $('thumbs').innerHTML='';for(const b of blobs){const i=document.createElement('img');i.src=URL.createObjectURL(b);i.alt='Lieferschein';$('thumbs').append(i)}
   const cat=items.map(i=>({id:i.id,name:i.name,unit:i.unit}));
-  const prompt=`Du liest Fotos eines deutschen Lieferscheins für Schädlingsbekämpfungs-Bedarf (z. B. von hentschke + sawatzki). Die Bilder sind Seiten eines oder mehrerer Lieferscheine.
+  const prompt=scanKind==='out'?outPrompt(cat):`Du liest Fotos eines deutschen Lieferscheins für Schädlingsbekämpfungs-Bedarf (z. B. von hentschke + sawatzki). Die Bilder sind Seiten eines oder mehrerer Lieferscheine.
 Lies JEDE Artikelposition aus. Ignoriere Kopf, Adressen, Fußzeilen und Hinweistexte.
 Spalten typisch: Artikel/Leistung, Anzahl, * (Inhalt je Gebinde), Chargenbezeichnung, Menge. "555" als Charge ist ein Platzhalter = keine Charge (leer lassen).
 Ordne jede Position einem Artikel aus diesem Katalog zu (nur bei eindeutig gleichem Artikel, sonst null):
@@ -448,23 +467,30 @@ Für neue Artikel (match null): schlage einen sauberen Namen vor, eine Einheit (
 Antworte NUR mit JSON: {"deliveryNo":"","date":"YYYY-MM-DD oder leer","lines":[{"text":"Originaltext der Position","match":"katalog-id oder null","name":"","unit":"","area":"","qty":0,"charge":""}]}`;
   const v=await gemini(prompt,blobs);
   if(!v||!Array.isArray(v.lines)||!v.lines.length)throw {code:'empty'};
-  scan={no:String(v.deliveryNo||''),date:/^\d{4}-\d\d-\d\d$/.test(v.date||'')?v.date:today(),lines:v.lines.map(l=>({on:true,match:items.some(i=>i.id===l.match)?l.match:'',name:String(l.name||l.text||''),unit:String(l.unit||'Stk'),area:AREAS.some(a=>a.n===l.area)?l.area:AREAS[2].n,qty:num(l.qty)||0,charge:String(l.charge||'').trim().replace(/^555$/,''),text:String(l.text||'')}))};
+  scan={kind:scanKind,no:String((scanKind==='out'?v.ref:v.deliveryNo)||''),date:/^\d{4}-\d\d-\d\d$/.test(v.date||'')?v.date:today(),lines:v.lines.map(l=>({on:scanKind==='out'?items.some(i=>i.id===l.match):true,match:items.some(i=>i.id===l.match)?l.match:'',name:String(l.name||l.text||''),unit:String(l.unit||'Stk'),area:AREAS.some(a=>a.n===l.area)?l.area:AREAS[2].n,qty:num(l.qty)||0,charge:String(l.charge||'').trim().replace(/^555$/,''),text:String(l.text||'')}))};
   renderScan()}
  catch(err){scanFail(err?.code===429?'Gemini-Kontingent für heute/diese Minute erschöpft. Später nochmal versuchen.':err?.code===400||err?.code===403?'Gemini-Key oder Modellname ungültig – bitte in den Einstellungen prüfen. '+(err.message||''):err?.code==='empty'?'Keine Positionen erkannt. Foto schärfer und gerader aufnehmen.':'Konnte den Lieferschein nicht lesen. '+(err?.message||'Internetverbindung prüfen.'))}};
-function renderScan(){$('scan-prog').style.display='none';$('scan-res').style.display='block';$('scan-date').value=scan.date;$('scan-no').value=scan.no;
- const n=scan.lines.filter(l=>l.on).length,nw=scan.lines.filter(l=>l.on&&!l.match).length;$('scan-head').textContent=`${scan.lines.length} Positionen erkannt · ${nw} neue Artikel`;
+function renderScan(){const out=scan.kind==='out';$('scan-prog').style.display='none';$('scan-res').style.display='block';$('scan-date').value=scan.date;$('scan-no').value=scan.no;
+ $('scan-h2').textContent=out?'Verbrauch prüfen':'Lieferung prüfen';$('scan-nolbl').textContent=out?'Auftrag / Objekt':'Lieferschein-Nr.';
+ const n=scan.lines.filter(l=>l.on).length,nw=scan.lines.filter(l=>!l.match).length;$('scan-head').textContent=`${scan.lines.length} Positionen erkannt · ${nw} ${out?'nicht zugeordnet – bitte Artikel wählen oder weglassen':'neue Artikel'}`;
  const opts=[...items].sort((a,b)=>a.name.localeCompare(b.name,'de')).map(i=>`<option value="${esc(i.id)}">${esc(i.name)}</option>`).join('');
- $('lines').innerHTML=scan.lines.map((l,i)=>{const it=items.find(x=>x.id===l.match);return `<div class="line${l.on?'':' off'}" data-i="${i}"><div class="hd"><input type="checkbox" data-k="on" ${l.on?'checked':''} aria-label="Übernehmen"><div class="raw">${esc(l.text)}</div><span class="badge ${l.match?'ok':'new'}">${l.match?'bekannt':'neu'}</span></div>
- <div class="g"><label class="fl">Artikel<select class="f" data-k="match"><option value="">+ Als neuen Artikel anlegen</option>${opts}</select></label>
- ${l.match?'':`<label class="fl">Name<input class="f" data-k="name" value="${esc(l.name)}"></label><div class="two"><label class="fl">Einheit<input class="f" data-k="unit" value="${esc(l.unit)}"></label><label class="fl">Bereich<select class="f" data-k="area">${AREAS.map(a=>`<option${a.n===l.area?' selected':''}>${esc(a.n)}</option>`).join('')}</select></label></div>`}
- <div class="two"><label class="fl">Menge${it?' ('+esc(it.unit)+')':''}<input class="f" data-k="qty" type="number" inputmode="decimal" step="any" value="${esc(l.qty)}"></label><label class="fl">Charge<input class="f" data-k="charge" value="${esc(l.charge)}"></label></div></div></div>`}).join('');
+ $('lines').innerHTML=scan.lines.map((l,i)=>{const it=items.find(x=>x.id===l.match),st=it?(stockMap[it.id]??0):0,bat=it?batches(it.id).find(e=>e.charge&&e.charge===l.charge):null;
+  const warn=out&&it&&l.on?(l.qty>st?`<div class="warn">Achtung: nur ${esc(fmt(st))} im Bestand</div>`:l.charge&&!bat?`<div class="stk">Charge ${esc(l.charge)} nicht im Bestand – wird automatisch (älteste zuerst) abgebucht</div>`:''):'';
+  return `<div class="line${l.on?'':' off'}" data-i="${i}"><div class="hd"><input type="checkbox" data-k="on" ${l.on?'checked':''} aria-label="Übernehmen"><div class="raw">${esc(l.text)}</div><span class="badge ${l.match?'ok':'new'}">${l.match?'bekannt':out?'nicht zugeordnet':'neu'}</span></div>
+ <div class="g"><label class="fl">Artikel<select class="f" data-k="match"><option value="">${out?'– Artikel wählen –':'+ Als neuen Artikel anlegen'}</option>${opts}</select></label>
+ ${l.match||out?'':`<label class="fl">Name<input class="f" data-k="name" value="${esc(l.name)}"></label><div class="two"><label class="fl">Einheit<input class="f" data-k="unit" value="${esc(l.unit)}"></label><label class="fl">Bereich<select class="f" data-k="area">${AREAS.map(a=>`<option${a.n===l.area?' selected':''}>${esc(a.n)}</option>`).join('')}</select></label></div>`}
+ <div class="two"><label class="fl">Menge${it?' ('+esc(it.unit)+')':''}<input class="f" data-k="qty" type="number" inputmode="decimal" step="any" value="${esc(l.qty)}"></label><label class="fl">Charge<input class="f" data-k="charge" value="${esc(l.charge)}"></label></div>${it&&out?`<div class="stk">Bestand: ${esc(fmt(st))}</div>`:''}${warn}</div></div>`}).join('');
  document.querySelectorAll('#lines select[data-k=match]').forEach((s,i)=>s.value=scan.lines[i].match);
- $('scan-ok').textContent=`${n} Positionen als Zugang buchen`;$('scan-ok').disabled=!n}
+ $('scan-ok').textContent=`${n} Positionen als ${out?'Verbrauch':'Zugang'} buchen`;$('scan-ok').disabled=!n}
 $('lines').addEventListener('change',e=>{const el=e.target,k=el.dataset.k,box=el.closest('[data-i]');if(!k||!box)return;const l=scan.lines[+box.dataset.i];
- l[k]=k==='on'?el.checked:k==='qty'?num(el.value)||0:el.value;if(k==='on'||k==='match')renderScan()});
+ l[k]=k==='on'?el.checked:k==='qty'?num(el.value)||0:el.value;if(k==='match'&&scan.kind==='out')l.on=!!el.value;if(k==='on'||k==='match'||(k==='qty'&&scan.kind==='out'))renderScan()});
 $('lines').addEventListener('input',e=>{const el=e.target,k=el.dataset.k,box=el.closest('[data-i]');if(!k||!box||k==='on'||k==='match'||k==='area')return;const l=scan.lines[+box.dataset.i];l[k]=k==='qty'?num(el.value)||0:el.value});
 $('scan-cancel').onclick=()=>home();
 $('scan-ok').onclick=()=>{if(!scan)return;const lines=scan.lines.filter(l=>l.on&&l.qty>0);if(!lines.length){toast('Keine Position mit Menge ausgewählt.');return}
+ if(scan.kind==='out'){if(lines.some(l=>!l.match)){toast('Bitte für jede Position einen Artikel wählen oder sie abwählen.');return}
+  const date=$('scan-date').value||today(),no=$('scan-no').value.trim(),note=no?'Verbrauch '+no:'Verbrauch (Foto)';
+  enqueue(...lines.map(l=>({op:'ins',t:'bookings',row:{id:uuid(),item:l.match,qty:l.qty,type:'out',date,note,charge:batches(l.match).some(e=>e.charge&&e.charge===ch(l.charge))?ch(l.charge):''}})));
+  toast(`${lines.length} Positionen abgebucht`+(navigator.onLine?'':' (wird synchronisiert)'));home();return}
  if(lines.some(l=>!l.match&&!l.name.trim())){toast('Neue Artikel brauchen einen Namen.');return}
  const date=$('scan-date').value||today(),no=$('scan-no').value.trim(),note=no?'Lieferschein '+no:'Lieferung',ops=[],made={};
  for(const l of lines){let id=l.match;
