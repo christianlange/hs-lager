@@ -39,6 +39,13 @@ header .r b{display:block;font:700 22px/1 Barlow,sans-serif;color:var(--o)}
 .pill.zero{background:var(--redbg);color:var(--red)}
 .pill.low{background:var(--osoft);color:var(--od)}
 .empty{color:var(--mute);padding:20px 4px}
+.qrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.qrow .qn{flex:1;border:0;background:none;text-align:left;padding:4px 0;min-height:44px}
+.qrow .qn .n{font-size:15px;font-weight:500;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.qrow .qn .m{font-size:12px;color:var(--mute)}
+.qb{width:44px;height:44px;flex:none;border-radius:12px;border:2px solid var(--o);background:var(--bg);color:var(--od);font:700 22px/1 Barlow,sans-serif}
+.qb.mi{background:var(--o);color:#fff}
+.qrow .pill{min-width:56px;text-align:center}
 .bt{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:4px}
 .bt span{font-size:12px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--ink)}
 .bt span b{font-weight:600}
@@ -105,7 +112,7 @@ label.fl{font-size:12px;color:var(--mute);display:grid;gap:3px}
    <input id="photo" type="file" accept="image/*" multiple hidden>
    <div class="lbl">Oder Artikel suchen und buchen</div>
    <input class="search" id="q" type="search" placeholder="z. B. clarus, schlagfalle…" autocomplete="off" aria-label="Artikel suchen">
-   <div class="chips" id="recent" style="margin-top:10px"></div>
+   <div id="freq"></div>
    <ul class="list" id="hits"></ul>
   </div>
 <style>
@@ -122,7 +129,7 @@ label.fl{font-size:12px;color:var(--mute);display:grid;gap:3px}
 .after{font-size:14px;color:var(--mute);margin-top:8px;text-align:center}
 </style>
   <div id="form">
-   <div class="selcard"><div class="t"><div class="n" id="s-name"></div><div class="m" id="s-meta"></div><button class="x" id="change" type="button">Anderen Artikel wählen</button></div><div class="big" id="s-stock"></div></div>
+   <div class="selcard"><div class="t"><div class="n" id="s-name"></div><div class="m" id="s-meta"></div><button class="x" id="change" type="button">Anderen Artikel wählen</button> <button class="x" id="edit" type="button" style="margin-left:10px">Bearbeiten</button></div><div class="big" id="s-stock"></div></div>
    <div class="lbl">Art</div>
    <div class="seg" role="group" aria-label="Art der Buchung"><button type="button" id="t-out" aria-pressed="true">Verbrauch</button><button type="button" id="t-in" aria-pressed="false">Zugang</button></div>
    <div id="chbox"><div class="lbl" id="chlbl">Charge</div><div class="chips" id="chips" style="flex-wrap:wrap;overflow:visible"></div><input class="f" id="chin" list="chlist" placeholder="Charge (leer = ohne)" autocomplete="off" aria-label="Charge" style="display:none"><datalist id="chlist"></datalist></div>
@@ -191,6 +198,7 @@ details.grp:not([open]) summary::after{transform:none}
   <input class="search" id="q2" type="search" placeholder="Im Bestand suchen…" autocomplete="off" aria-label="Im Bestand suchen">
   <div class="chips" id="areas" style="margin-top:10px"></div>
   <div class="tools"><select id="sort" aria-label="Sortierung"><option value="o">Sortierung: wie Lieferschein</option><option value="n">Name A–Z</option><option value="s">Bestand, niedrigster zuerst</option></select><label><input type="checkbox" id="onlylow">Nur knapp</label></div>
+  <div class="edtip">Tipp: Artikel lange gedrückt halten zum Bearbeiten.</div>
   <div id="stock"></div>
   <div class="two" style="margin-top:20px"><button class="btn" id="exp1" type="button">Bestand als CSV</button><button class="btn" id="exp2" type="button">Buchungen als CSV</button></div>
   <details style="margin-top:16px"><summary style="min-height:44px;padding-top:10px;font-weight:600">Neuen Artikel anlegen</summary>
@@ -211,6 +219,28 @@ details.grp:not([open]) summary::after{transform:none}
 .tag.out{background:var(--redbg);color:var(--red)}
 .tag.in{background:var(--grnbg);color:var(--grn)}
 </style>
+<style>
+#v-edit label.fl{font-size:12px;color:var(--mute);display:grid;gap:3px}
+#stock .row{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.edtip{font-size:12px;color:var(--mute);margin-top:8px}
+#e-del{color:var(--red);border-color:var(--red);font-weight:600}#e-del.sure{color:#fff}
+</style>
+<section class="view" id="v-edit">
+ <div class="wrap">
+  <h2 style="margin:0 0 12px;font-size:24px">Artikel bearbeiten</h2>
+  <div style="display:grid;gap:10px">
+   <label class="fl">Name<input class="f" id="e-name" autocomplete="off"></label>
+   <label class="fl">Bereich<select class="f" id="e-area"></select></label>
+   <div class="two"><label class="fl">Einheit<input class="f" id="e-unit" autocomplete="off"></label><label class="fl">Anfangsbestand<input class="f" id="e-start" type="number" inputmode="decimal" step="any"></label></div>
+   <label class="fl">Charge des Anfangsbestands<input class="f" id="e-charge" autocomplete="off"></label>
+   <button class="go" id="e-save" type="button">Speichern</button>
+   <button class="btn" id="e-cancel" type="button">Abbrechen</button>
+   <button class="del" id="e-del" type="button" style="height:48px;margin-top:18px">Artikel löschen</button>
+   <p id="e-info" style="font-size:13px;color:var(--mute);margin:0"></p>
+  </div>
+ </div>
+</section>
+
 <section class="view" id="v-verlauf">
  <div class="wrap">
   <input class="search" id="q3" type="search" placeholder="Buchungen durchsuchen…" autocomplete="off" aria-label="Buchungen durchsuchen">
@@ -255,6 +285,7 @@ const bookFromRow=r=>({id:r.id,item:r.item,qty:+r.qty,type:r.type,date:r.date,no
 function applyOp(o){if(o.op==='ins'&&o.t==='items'){if(!items.some(i=>i.id===o.row.id))items.push(itemFromRow(o.row))}
  else if(o.op==='ins'&&o.t==='bookings'){if(!books.some(b=>b.id===o.row.id))books.push(bookFromRow(o.row))}
  else if(o.op==='del'&&o.t==='bookings')books=books.filter(b=>b.id!==o.id);
+ else if(o.op==='del'&&o.t==='items'){items=items.filter(i=>i.id!==o.id);books=books.filter(b=>b.item!==o.id)}
  else if(o.op==='upd'&&o.t==='items'){const it=items.find(i=>i.id===o.id);if(it)Object.assign(it,itemFromRow({...{id:it.id,name:it.name,charge:it.charge,start:it.start,unit:it.unit,area:it.area,ord:it.order},...o.patch}))}}
 function rebuild(){items=srvItems.map(r=>({...r}));books=srvBooks.map(r=>({...r}));for(const o of queue)applyOp(o);render()}
 function enqueue(...ops){for(const o of ops){if(o.op==='ins'&&o.t==='bookings')o.row._ts=Date.now();queue.push(o)}persistQ();rebuild();syncLabel();flush()}
@@ -350,11 +381,17 @@ async function load(fromFlush){if(!sb||!user){syncLabel();return}if(!navigator.o
 /* ---------- Suchen & buchen ---------- */
 function rowHTML(it){const s=stockMap[it.id]??0,a=areaOf(it.area);
  return `<li><button class="row" type="button" data-id="${esc(it.id)}"><span class="dot" style="background:${a.c}"></span><span class="t"><span class="n">${esc(it.name)}</span><span class="m">${esc(it.unit||'')}</span>${btHTML(it.id)}</span><span class="pill ${lvl(it)}">${fmt(s)}</span></button></li>`}
+function renderFreq(){if($('q').value.trim()||!items.length){$('freq').innerHTML='';return}
+ const since=new Date(Date.now()-90*864e5).toISOString().slice(0,10),cnt={};
+ for(const b of books)if(b.type!=='in'&&String(b.date)>=since)cnt[b.item]=(cnt[b.item]||0)+1;
+ const ids=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]);
+ for(const b of [...books].sort((a,b)=>(b.ts||0)-(a.ts||0))){if(ids.length>=6)break;if(!ids.includes(b.item))ids.push(b.item)}
+ const list=ids.map(id=>items.find(i=>i.id===id)).filter(Boolean).slice(0,6);
+ $('freq').innerHTML=list.length?`<div class="lbl">Häufig verwendet – Schnellbuchung</div><ul class="list">${list.map(it=>`<li class="qrow"><button class="qn" type="button" data-id="${esc(it.id)}"><span class="n">${esc(it.name)}</span><span class="m">${esc(it.unit||'')}</span></button><button class="qb mi" type="button" data-q="-1" data-i="${esc(it.id)}" aria-label="1 verbrauchen">−</button><span class="pill ${lvl(it)}">${fmt(stockMap[it.id]??0)}</span><button class="qb" type="button" data-q="1" data-i="${esc(it.id)}" aria-label="1 zubuchen">+</button></li>`).join('')}</ul>`:''}
 function renderHits(){const q=norm($('q').value).split(/\s+/).filter(Boolean);
  const list=q.length?items.filter(it=>q.every(w=>norm(it.name+' '+it.area+' '+it.charge+' '+batches(it.id).map(e=>e.charge).join(' ')).includes(w))):[];
  $('hits').innerHTML=q.length?(list.length?list.slice(0,40).map(rowHTML).join(''):'<li class="empty">Nichts gefunden.</li>'):(loaded&&!items.length?'<li class="empty">Noch keine Artikel. setup.sql schon ausgeführt?</li>':'');
- const seen=[],rec=[];for(const b of [...books].sort((a,b)=>(b.ts||0)-(a.ts||0))){const it=items.find(i=>i.id===b.item);if(it&&!seen.includes(it.id)){seen.push(it.id);rec.push(it)}if(rec.length>=8)break}
- $('recent').innerHTML=q.length||!rec.length?'':rec.map(it=>`<button class="chip" type="button" data-id="${esc(it.id)}">${esc(it.name.length>26?it.name.slice(0,25)+'…':it.name)}</button>`).join('')}
+ renderFreq()}
 function pick(id){sel=items.find(i=>i.id===id);if(!sel)return;selCh='';$('chin').value='';type='out';$('t-out').setAttribute('aria-pressed','true');$('t-in').setAttribute('aria-pressed','false');$('pick').style.display='none';$('scanv').style.display='none';$('form').style.display='block';$('qty').value=1;$('note').value='';if(!$('date').value)$('date').value=today();show('buchen');renderSel();$('qty').focus();$('qty').select()}
 let selCh='';
 function renderSel(){if(!sel)return;const s=stockMap[sel.id]??0,a=areaOf(sel.area),bs=batches(sel.id);$('s-name').textContent=sel.name;$('s-meta').textContent=a.n;$('s-stock').innerHTML=`${fmt(s)}<small>${esc(sel.unit||'')}</small>`;
@@ -370,7 +407,11 @@ function renderSel(){if(!sel)return;const s=stockMap[sel.id]??0,a=areaOf(sel.are
 $('chips').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;selCh=b.dataset.c;renderSel()};
 function home(){sel=null;scan=null;$('form').style.display='none';$('scanv').style.display='none';$('pick').style.display='block';$('q').value='';renderHits()}
 $('q').oninput=renderHits;
-for(const id of ['hits','recent'])$(id).onclick=e=>{const b=e.target.closest('[data-id]');if(b)pick(b.dataset.id)};
+function quick(id,d){const it=items.find(i=>i.id===id);if(!it)return;const t=d<0?'out':'in',bs=batches(id).filter(e=>e.charge),c=t==='in'&&bs.length?bs[bs.length-1].charge:'',bid=uuid();
+ enqueue({op:'ins',t:'bookings',row:{id:bid,item:id,qty:1,type:t,date:today(),note:'Schnellbuchung',charge:c}});
+ toast(`${t==='in'?'+':'−'}1 · ${it.name.length>28?it.name.slice(0,27)+'…':it.name}`,()=>{enqueue({op:'del',t:'bookings',id:bid});toast('Buchung gelöscht')})}
+$('freq').addEventListener('click',e=>{const q=e.target.closest('[data-q]');if(q){e.stopPropagation();quick(q.dataset.i,+q.dataset.q)}},true);
+for(const id of ['hits','freq'])$(id).onclick=e=>{const b=e.target.closest('[data-id]');if(b)pick(b.dataset.id)};
 $('change').onclick=()=>{home();$('q').focus()};
 const setType=t=>{type=t;$('t-out').setAttribute('aria-pressed',t==='out');$('t-in').setAttribute('aria-pressed',t==='in');renderSel()};
 $('t-out').onclick=()=>setType('out');$('t-in').onclick=()=>setType('in');
@@ -448,7 +489,12 @@ function renderStock(){const q=norm($('q2').value).split(/\s+/).filter(Boolean),
  const closed=new Set([...document.querySelectorAll('#stock details')].filter(d=>!d.open).map(d=>d.dataset.a));
  $('stock').innerHTML=groups.map(a=>{const rows=list.filter(i=>a.x?!AREAS.find(z=>z.n===i.area):i.area===a.n).sort(cmp);if(!rows.length)return '';const z=rows.filter(i=>lvl(i)==='zero').length;
   return `<details class="grp" data-a="${esc(a.n)}" ${closed.has(a.n)?'':'open'}><summary><span class="dot" style="background:${a.c}"></span><b>${esc(a.n)}</b><small>${rows.length} Artikel${z?' · '+z+' leer':''}</small></summary><ul class="list">${rows.map(rowHTML).join('')}</ul></details>`}).join('')}
-$('stock').onclick=e=>{const b=e.target.closest('button[data-id]');if(b)pick(b.dataset.id)};
+$('stock').onclick=e=>{if(lpDone){lpDone=false;return}const b=e.target.closest('button[data-id]');if(b)pick(b.dataset.id)};
+let lpT=null,lpDone=false,lpXY=null;
+$('stock').addEventListener('pointerdown',e=>{const b=e.target.closest('button[data-id]');if(!b)return;lpDone=false;lpXY=[e.clientX,e.clientY];clearTimeout(lpT);lpT=setTimeout(()=>{lpDone=true;openEdit(b.dataset.id)},550)});
+$('stock').addEventListener('pointermove',e=>{if(lpXY&&Math.hypot(e.clientX-lpXY[0],e.clientY-lpXY[1])>10)clearTimeout(lpT)});
+for(const ev of ['pointerup','pointercancel','pointerleave'])$('stock').addEventListener(ev,()=>clearTimeout(lpT));
+$('stock').addEventListener('contextmenu',e=>{if(e.target.closest('button[data-id]'))e.preventDefault()});
 $('n-area').innerHTML=AREAS.map(a=>`<option>${esc(a.n)}</option>`).join('');
 $('n-save').onclick=()=>{const name=$('n-name').value.trim();if(!name){toast('Bitte einen Namen eingeben.');return}
  if(items.some(i=>norm(i.name)===norm(name))){toast('Den Artikel gibt es schon.');return}
@@ -471,6 +517,23 @@ function renderHist(){const q=norm($('q3').value).split(/\s+/).filter(Boolean);
  $('hist').innerHTML=list.length?list.map(b=>`<li class="row" style="cursor:default"><span class="t"><span class="n">${esc(nameOf(b.item))}</span><span class="m"><span class="tag ${b.type==='in'?'in':'out'}">${b.type==='in'?'+':'−'}${esc(fmt(b.qty))}</span> ${esc(de(b.date))}${ch(b.charge)?' · Ch. '+esc(ch(b.charge)):''}${b.note?' · '+esc(b.note):''}</span></span><button class="del" type="button" data-del="${esc(b.id)}">Löschen</button></li>`).join(''):`<li class="empty">${loaded?'Noch keine Buchungen.':'Lädt…'}</li>`}
 $('hist').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Wirklich?';setTimeout(()=>{b.classList.remove('sure');b.textContent='Löschen'},3000);return}
  enqueue({op:'del',t:'bookings',id:b.dataset.del});toast('Buchung gelöscht')};
+
+
+/* Artikel bearbeiten */
+let edId=null,edFrom='bestand';
+function openEdit(id){const it=items.find(i=>i.id===id);if(!it)return;edId=id;const cur=document.querySelector('.view.on')?.id.slice(2);edFrom=cur&&cur!=='edit'?cur:'bestand';
+ $('e-name').value=it.name;$('e-area').innerHTML=AREAS.map(a=>`<option${a.n===it.area?' selected':''}>${esc(a.n)}</option>`).join('');$('e-unit').value=it.unit||'';$('e-start').value=+it.start||0;$('e-charge').value=ch(it.charge);
+ const n=books.filter(b=>b.item===id).length;$('e-info').textContent=n?`Zu diesem Artikel gibt es ${n} Buchung${n>1?'en':''}. Beim Löschen ${n>1?'werden sie':'wird sie'} mit gelöscht.`:'Zu diesem Artikel gibt es noch keine Buchungen.';
+ $('e-del').classList.remove('sure');$('e-del').textContent='Artikel löschen';show('edit')}
+const edBack=()=>{show(edFrom);if(edFrom==='buchen'){if(sel&&items.find(i=>i.id===sel.id)){sel=items.find(i=>i.id===sel.id);renderSel()}else home()}};
+$('e-cancel').onclick=edBack;
+$('edit').onclick=()=>{if(sel)openEdit(sel.id)};
+function edPatch(){const name=$('e-name').value.trim();if(!name){toast('Bitte einen Namen eingeben.');return null}
+ if(items.some(i=>i.id!==edId&&norm(i.name)===norm(name))){toast('Diesen Namen gibt es schon.');return null}
+ return {name,area:$('e-area').value,unit:$('e-unit').value.trim()||'Stk',start:num($('e-start').value)||0,charge:ch($('e-charge').value)}}
+function edDelArm(){const b=$('e-del');if(b.classList.contains('sure'))return true;b.classList.add('sure');b.textContent='Wirklich löschen? Nochmal tippen';setTimeout(()=>{b.classList.remove('sure');b.textContent='Artikel löschen'},4000);return false}
+$('e-save').onclick=()=>{const p=edPatch();if(!p)return;enqueue({op:'upd',t:'items',id:edId,patch:p});toast('Gespeichert');edBack()};
+$('e-del').onclick=()=>{if(!edDelArm())return;enqueue({op:'del',t:'items',id:edId});toast('Artikel gelöscht');if(edFrom==='buchen')home();show(edFrom==='buchen'?'buchen':edFrom)};
 
 function render(){calc();renderHits();renderStock();renderHist();renderSel();if(sel&&!items.find(i=>i.id===sel.id))home()}
 
