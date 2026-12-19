@@ -81,7 +81,7 @@ label.fl{font-size:12px;color:var(--mute);display:grid;gap:3px}
    <label class="fl">Supabase Project URL<input class="f" id="c-url" placeholder="https://xxxx.supabase.co" autocomplete="off"></label>
    <label class="fl">Supabase anon / publishable key<input class="f" id="c-key" autocomplete="off"></label>
    <label class="fl">Google Gemini API-Key (für Lieferschein-Foto, optional)<input class="f" id="c-gkey" autocomplete="off"></label>
-   <label class="fl">Gemini-Modell<input class="f" id="c-gmodel" placeholder="gemini-2.5-flash" autocomplete="off"></label>
+   <label class="fl">Gemini-Modell<input class="f" id="c-gmodel" placeholder="gemini-3.5-flash-lite" autocomplete="off"></label>
    <button class="go" id="c-save" type="button">Speichern</button>
    <div id="c-acc" style="display:none;margin-top:8px;font-size:14px;color:var(--mute)">Angemeldet als <b id="c-mail"></b> · <button class="x" id="logout" type="button">Abmelden</button></div>
   </div>
@@ -433,7 +433,7 @@ $('book').onclick=()=>{if(!sel)return;const qty=num($('qty').value);if(!(qty>0))
 /* ---------- Lieferschein per Foto (Gemini) ---------- */
 function shrink(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const k=Math.min(1,1800/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(new Error('bild')),'image/jpeg',0.85)};img.onerror=()=>rej(new Error('bild'));img.src=u})}
 const b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.readAsDataURL(b)});
-async function gemini(prompt,blobs){const model=cfg.gmodel||'gemini-2.5-flash';
+async function gemini(prompt,blobs){const model=cfg.gmodel||'gemini-3.5-flash-lite';
  const parts=[{text:prompt}];for(const b of blobs)parts.push({inline_data:{mime_type:'image/jpeg',data:await b64(b)}});
  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':cfg.gkey},body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:{temperature:0,responseMimeType:'application/json'}})});
  const j=await r.json().catch(()=>({}));if(!r.ok)throw {code:r.status,message:j.error?.message||''};
